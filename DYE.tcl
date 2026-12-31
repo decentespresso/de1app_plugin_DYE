@@ -181,7 +181,8 @@ proc ::plugins::DYE::main {} {
 		# Note this can't be on DSx2 setup because that is run before this code, and so it
 		# doesn't have shots::src_shot available. We put it here which is not as nice, but 
 		# avoids loading the source shot twice.
-		if { [is_DSx2] && \
+		# Only the "Damian" theme has the DYE home page graph (see setup_ui_DSx2).
+		if { [is_DSx2 yes "Damian"] && \
 				$settings(next_src_clock) != [value_or_default ::settings(espresso_clock) 0] && \
 				[string is true $settings(dsx2_update_chart_on_copy)] && \
 				[string is true $settings(dsx2_show_shot_desc_on_home)] } {
@@ -1561,7 +1562,7 @@ namespace eval ::plugins::DYE::shots {
 			array set src_shot [::plugins::SDB::load_shot $src_clock 1 1 1 1]
 			set settings(next_src_clock) $src_clock
 			
-			if { $isDSx2 && [string is true $settings(dsx2_update_chart_on_copy)] &&
+			if { [::plugins::DYE::is_DSx2 yes "Damian"] && [string is true $settings(dsx2_update_chart_on_copy)] &&
 					[string is true $settings(dsx2_show_shot_desc_on_home)] } {
 				::plugins::DYE::pages::dsx2_dye_home::load_home_graph_from {} src_shot 
 			}
