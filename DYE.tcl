@@ -304,9 +304,8 @@ proc ::plugins::DYE::is_DSx2 { {strict 0} {theme {}} } {
 proc ::plugins::DYE::check_versions {} {
 msg -INFO "DE1APP VERSION [package version de1app]"	
 	if { [package vcompare [package version de1app] $::plugins::DYE::min_de1app_version] < 0 } {
-		message_page "[translate {Plugin 'Describe Your Espreso'}] v$::plugins::DYE::plugin_version [translate requires] \
-DE1app v$::plugins::DYE::min_de1app_version [translate {or higher}]\r\r[translate {Current DE1app version is}] [package version de1app]" \
-		[translate Ok]
+		error "[translate {Plugin 'Describe Your Espresso'}] v$::plugins::DYE::version [translate requires] \
+DE1app v$::plugins::DYE::min_de1app_version [translate {or higher}]\r\r[translate {Current DE1app version is}] [package version de1app]"
 	}	
 	
 	regsub -all { } $::settings(skin) "_" skin
@@ -320,9 +319,8 @@ DE1app v$::plugins::DYE::min_de1app_version [translate {or higher}]\r\r[translat
 		# TODO: Make a proc that properly returns the skin version??
 		if { $skin eq "DSx" } {
 			if { [package vcompare $::DSx_settings(version) [subst \$::plugins::DYE::min_$::settings(skin)_version]] < 0 } {
-				message_page "[translate {Plugin 'Describe Your Espreso'}] v$::plugins::DYE::plugin_version [translate requires]\
-$::settings(skin) skin v[subst \$::plugins::DYE::min_$::settings(skin)_version] [translate {or higher}]\r\r[translate {Current $::settings(sking) version is}] $::DSx_settings(version)" \
-				[translate Ok]
+				error "[translate {Plugin 'Describe Your Espresso'}] v$::plugins::DYE::version [translate requires]\
+$::settings(skin) skin v[subst \$::plugins::DYE::min_$::settings(skin)_version] [translate {or higher}]\r\r[translate {Current DSx version is}] $::DSx_settings(version)"
 			}
 		}
 	}
