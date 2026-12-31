@@ -3136,6 +3136,54 @@ namespace eval ::dui::pages::DYE {
 	variable src_next_modified 0
 }
 
+# Returns the options to draw a label that has to fit in 'width' (in the 2560x1600 page space). A label that fits is
+# returned as it is. A longer one is made slightly smaller, then broken into up to 'max_lines' lines (at spaces, and
+# after hyphens and slashes), so that translations are not hidden by the field next to them.
+proc ::plugins::DYE::fit_label { label width {max_lines 2} {option -label} {base_size 16} } {
+	set size_option [expr {$option eq "-label" ? "-label_font_size" : "-font_size"}]
+	set width [dui platform rescale_x $width]
+	set can [dui canvas]
+	set family [dui aspect get dtext font_family]
+	regsub -all {([-/])(?=[^\s\d])} $label "\\1\u0001 " words
+
+	foreach shrink {0 1 2 3 4 5} {
+		set size [expr {$base_size-$shrink}]
+		set font [dui font get $family $size]
+		set lines {}
+		if { [font measure $font -displayof $can $label] <= $width } {
+			set lines [list $label]
+		} elseif { $shrink >= 2 && $max_lines > 1 } {
+			set line ""
+			foreach word [split $words " "] {
+				set longer [string map {"\u0001 " ""} [string trimleft "$line $word"]]
+				if { $line ne "" && [font measure $font -displayof $can [string map {"\u0001" ""} $longer]] > $width } {
+					lappend lines $line
+					set line $word
+				} else {
+					set line $longer
+				}
+			}
+			lappend lines $line
+			set lines [split [string map {"\u0001" ""} [join $lines "\n"]] "\n"]
+			foreach line $lines {
+				if { [font measure $font -displayof $can $line] > $width } {
+					set lines {}
+					break
+				}
+			}
+		}
+		if { [llength $lines] > 0 && [llength $lines] <= $max_lines } {
+			break
+		}
+		set lines [list $label]
+	}
+
+	if { $shrink == 0 } {
+		return [list $option $label]
+	}
+	return [list $option [join $lines "\n"] $size_option $size]
+}
+
 proc ::dui::pages::DYE::setup {} {
 	variable data
 	variable widgets
@@ -3193,21 +3241,21 @@ proc ::dui::pages::DYE::setup {} {
 	# Beans roaster / brand 
 	set y 350
 	dui add dcombobox $page $x_left_field $y -tags bean_brand -width $width_left_field \
-		-label [translate [::plugins::SDB::field_lookup bean_brand name]] -label_pos [list $x_left_label $y] \
+		{*}[::plugins::DYE::fit_label [translate [::plugins::SDB::field_lookup bean_brand name]] 290] -label_pos [list $x_left_label $y] \
 		-values {[::plugins::SDB::available_categories bean_brand]} \
 		-page_title [translate "Select the beans roaster or brand"] -listbox_width 1000
 	
 	# Beans type/name
 	incr y 100
 	dui add dcombobox $page $x_left_field $y -tags bean_type -width $width_left_field \
-		-label [translate [::plugins::SDB::field_lookup bean_type name]] -label_pos [list $x_left_label $y] \
+		{*}[::plugins::DYE::fit_label [translate [::plugins::SDB::field_lookup bean_type name]] 290] -label_pos [list $x_left_label $y] \
 		-values {[::plugins::SDB::available_categories bean_type]} -page_title [translate "Select the beans type"] \
 		-listbox_width 1000
 
 	# Roast date
 	incr y 100
 	dui add entry $page $x_left_field $y -tags roast_date -width [expr {$width_left_field/2}] \
-		-label [translate [::plugins::SDB::field_lookup roast_date name]] -label_pos [list $x_left_label $y]
+		{*}[::plugins::DYE::fit_label [translate [::plugins::SDB::field_lookup roast_date name]] 290] -label_pos [list $x_left_label $y]
 	bind $widgets(roast_date) <FocusOut> [list + [namespace current]::compute_days_offroast]
 	
 	dui add variable $page [expr {$x_left_field+400}] $y -tags days_offroast_msg
@@ -3216,14 +3264,14 @@ proc ::dui::pages::DYE::setup {} {
 	# Roast level
 	incr y 100
 	dui add dcombobox $page $x_left_field $y -tags roast_level -width $width_left_field \
-		-label [translate [::plugins::SDB::field_lookup roast_level name]] -label_pos [list $x_left_label $y] \
+		{*}[::plugins::DYE::fit_label [translate [::plugins::SDB::field_lookup roast_level name]] 290] -label_pos [list $x_left_label $y] \
 		-values {[::plugins::SDB::available_categories roast_level]} -page_title [translate "Select the beans roast level"] \
 		-listbox_width 800
 
 	# Bean notes
 	incr y 100
 	dui add multiline_entry $page $x_left_field $y -tags bean_notes -width $width_left_field -height 3 \
-		-label [translate [::plugins::SDB::field_lookup bean_notes name]] -label_pos [list $x_left_label $y]
+		{*}[::plugins::DYE::fit_label [translate [::plugins::SDB::field_lookup bean_notes name]] 290] -label_pos [list $x_left_label $y]
 	
 	# EQUIPMENT
 	set y 925
@@ -3239,7 +3287,7 @@ proc ::dui::pages::DYE::setup {} {
 	# Grinder model
 	incr y 240
 	dui add dcombobox $page $x_left_field $y -tags grinder_model -width $width_left_field \
-		-label [translate [::plugins::SDB::field_lookup grinder_model name]] -label_pos [list $x_left_label $y] \
+		{*}[::plugins::DYE::fit_label [translate [::plugins::SDB::field_lookup grinder_model name]] 290] -label_pos [list $x_left_label $y] \
 		-values {[::plugins::SDB::available_categories grinder_model]} -callback_cmd select_grinder_model_callback \
 		-page_title [translate "Select the grinder model"] -listbox_width 1200
 	bind $widgets(grinder_model) <Leave> ::dui::pages::DYE::grinder_model_change
@@ -3247,7 +3295,7 @@ proc ::dui::pages::DYE::setup {} {
 	# Grinder setting
 	incr y 100
 	dui add dcombobox $page $x_left_field $y -tags grinder_setting -width $width_left_field \
-		-label [translate [::plugins::SDB::field_lookup grinder_setting name]] -label_pos [list $x_left_label $y] \
+		{*}[::plugins::DYE::fit_label [translate [::plugins::SDB::field_lookup grinder_setting name]] 290] -label_pos [list $x_left_label $y] \
 		-command grinder_setting_select
 	
 	# EXTRACTION
@@ -3262,8 +3310,10 @@ proc ::dui::pages::DYE::setup {} {
 	dui add dtext $page 1550 250 -text [translate "Extraction"] -style section_header
 
 	# Calc EY from TDS button
-	dui add dtoggle $page 1935 245 -tags calc_ey_from_tds -label [translate "Calc EY from TDS"] \
-		-label_pos {2075 248} -variable ::plugins::DYE::settings(calc_ey_from_tds) -command calc_ey_from_tds_click 
+	set label_args [::plugins::DYE::fit_label [translate "Calc EY from TDS"] 445 3]
+	set n_lines [llength [split [lindex $label_args 1] "\n"]]
+	dui add dtoggle $page 1935 245 -tags calc_ey_from_tds {*}$label_args \
+		-label_pos [list 2075 [expr {248-24*($n_lines-1)}]] -variable ::plugins::DYE::settings(calc_ey_from_tds) -command calc_ey_from_tds_click 
 	
 	# Grinder Dose weight
 	set y 350
@@ -3272,7 +3322,7 @@ proc ::dui::pages::DYE::setup {} {
 	
 	# [translate [::plugins::SDB::field_lookup grinder_dose_weight name]]
 	dui add entry $page $x_right_field $y -tags grinder_dose_weight -width 5 -label_pos [list $x_right_label $y] \
-		-label [translate "Dose (g)"] -data_type numeric \
+		{*}[::plugins::DYE::fit_label [translate "Dose (g)"] 235] -data_type numeric \
 		-editor_page yes -editor_page_title [translate "Edit beans dose weight (g)"] \
 		-min $min -max $max -default $default -n_decimals $n_decimals -smallincrement $smallinc -bigincrement $biginc
 	
@@ -3286,7 +3336,7 @@ proc ::dui::pages::DYE::setup {} {
 	
 	# [translate [::plugins::SDB::field_lookup drink_weight name]]
 	dui add entry $page [expr {$x_right_field+$offset}] $y -tags drink_weight -width 5 \
-		-label [translate "Yield (g)"] -label_pos [list [expr {$x_right_field+$offset-20}] $y] -label_anchor ne -label_justify right \
+		{*}[::plugins::DYE::fit_label [translate "Yield (g)"] 190] -label_pos [list [expr {$x_right_field+$offset-20}] $y] -label_anchor ne -label_justify right \
 		-data_type numeric -editor_page yes -editor_page_title [translate "Edit final drink weight (g)"] \
 		-min $min -max $max -default $default -n_decimals $n_decimals -smallincrement $smallinc -bigincrement $biginc
 	dui add variable $page [expr {$x_right_field+$offset+65}] [expr {$y+85}] -tags target_drink_weight \
@@ -3302,7 +3352,7 @@ proc ::dui::pages::DYE::setup {} {
 	incr y 125	
 	lassign [::plugins::SDB::field_lookup drink_tds {n_decimals min_value max_value default_value small_increment big_increment}] \
 		n_decimals min max default smallinc biginc
-	dui add dtext $page $x_right_label [expr {$y+6}] -text [translate "Total Dissolved Solids (TDS)"] -tags {drink_tds_label drink_tds*}
+	dui add dtext $page $x_right_label [expr {$y+6}] {*}[::plugins::DYE::fit_label [translate "Total Dissolved Solids (TDS)"] 535 2 -text] -tags {drink_tds_label drink_tds*}
 	dui add dclicker $page [expr {$x_right_field+300}] $y -bwidth 610 -bheight 75 -tags drink_tds \
 		-labelvariable {$%NS::data(drink_tds)%} -style dye_double \
 		-min $min -max $max -default $default -n_decimals $n_decimals -smallincrement $smallinc -bigincrement $biginc \
@@ -3313,7 +3363,7 @@ proc ::dui::pages::DYE::setup {} {
 	incr y 100
 	lassign [::plugins::SDB::field_lookup drink_ey {n_decimals min_value max_value default_value small_increment big_increment}] \
 		n_decimals min max default smallinc biginc
-	dui add dtext $page $x_right_label [expr {$y+6}] -text [translate "Extraction Yield (EY)"] -tags {drink_ey_label drink_ey*}
+	dui add dtext $page $x_right_label [expr {$y+6}] {*}[::plugins::DYE::fit_label [translate "Extraction Yield (EY)"] 535 2 -text] -tags {drink_ey_label drink_ey*}
 	dui add dclicker $page [expr {$x_right_field+300}] $y -bwidth 610 -bheight 75 -tags drink_ey \
 		-labelvariable {$%NS::data(drink_ey)%} -style dye_double \
 		-min $min -max $max -default $default -n_decimals $n_decimals -smallincrement $smallinc -bigincrement $biginc \
@@ -3323,7 +3373,7 @@ proc ::dui::pages::DYE::setup {} {
 	incr y 100
 	lassign [::plugins::SDB::field_lookup espresso_enjoyment {n_decimals min_value max_value default_value small_increment big_increment}] \
 		n_decimals min max default smallinc biginc
-	dui add dtext $page $x_right_label [expr {$y+6}] -text [translate "Enjoyment (0-100)"] -tags espresso_enjoyment_label
+	dui add dtext $page $x_right_label [expr {$y+6}] {*}[::plugins::DYE::fit_label [translate "Enjoyment (0-100)"] 535 2 -text] -tags espresso_enjoyment_label
 		
 	dui add dclicker $page [expr {$x_right_field+300}] $y -bwidth 610  -bheight 75 -tags espresso_enjoyment \
 		-labelvariable espresso_enjoyment -style dye_double \
@@ -3353,14 +3403,19 @@ proc ::dui::pages::DYE::setup {} {
 		
 	# Barista (my_name)
 	incr y 240
-	dui add dcombobox $page $x_right_field $y -tags my_name -canvas_width 325 \
-		-label [translate [::plugins::SDB::field_lookup my_name name]] -label_pos [list $x_right_label $y] \
+	# If the drinker label is too long for its place, make the barista field narrower and start the label further left
+	set my_name_width 325; set x_drinker_label [expr {$x_right_label+675}]
+	if { [llength [::plugins::DYE::fit_label [translate [::plugins::SDB::field_lookup drinker_name name]] 145 1]] > 2 } {
+		set my_name_width 265; incr x_drinker_label -70
+	}
+	dui add dcombobox $page $x_right_field $y -tags my_name -canvas_width $my_name_width \
+		{*}[::plugins::DYE::fit_label [translate [::plugins::SDB::field_lookup my_name name]] 235] -label_pos [list $x_right_label $y] \
 		-values {[::plugins::SDB::available_categories my_name]} -page_title [translate "Select the barista"] \
 		-listbox_width 800
 	
 	# Drinker name
 	dui add dcombobox $page [expr {$x_right_field+575}] $y -tags drinker_name -canvas_width 325 \
-		-label [translate [::plugins::SDB::field_lookup drinker_name name]] -label_pos [list [expr {$x_right_label+675}] $y] \
+		{*}[::plugins::DYE::fit_label [translate [::plugins::SDB::field_lookup drinker_name name]] [expr {$x_right_field+575-$x_drinker_label}] 1] -label_pos [list $x_drinker_label $y] \
 		-values {[::plugins::SDB::available_categories drinker_name]} -page_title [translate "Select the coffee drinker"] \
 		-listbox_width 800
 	
@@ -3368,11 +3423,11 @@ proc ::dui::pages::DYE::setup {} {
 	dui add dbutton $page 1280 1460 -label [translate Done] -tags page_done -style insight_ok -anchor n -tap_pad 20
 	
 	set y 1415 	
-	dui add dbutton $page 100 $y -tags edit_dialog -style dsx_settings -symbol chevron-up -label [translate "Edit data"] \
+	dui add dbutton $page 100 $y -tags edit_dialog -style dsx_settings -symbol chevron-up {*}[::plugins::DYE::fit_label [translate "Edit data"] 245 2 -label 18] \
 		-bheight 160 -tap_pad 20
 
 	dui add dbutton $page [expr {150+[dui aspect get dbutton bwidth -style dsx_settings]}] $y -tags manage_dialog \
-		-style dsx_settings -symbol chevron-up -label [translate "Manage"] -bheight 160 -tap_pad 20
+		-style dsx_settings -symbol chevron-up {*}[::plugins::DYE::fit_label [translate "Manage"] 245 2 -label 18] -bheight 160 -tap_pad 20
 	
 	dui add dbutton $page 2440 $y -anchor ne -tags visualizer_dialog -style dsx_settings -symbol chevron-up -symbol_pos {0.8 0.45} \
 		-label [translate "Visualizer"] -label_pos {0.35 0.45} -label1variable visualizer_status_label -label1_pos {0.5 0.8} \
